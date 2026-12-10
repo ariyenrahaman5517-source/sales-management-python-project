@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Store Management System | Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <div class="brand">
+        <div class="brand-icon">SM</div>
+        <div>
+          <h1>Store Management System</h1>
+          <p>Sales Records &amp; Analytics (Python Lists &amp; Dictionaries)</p>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <span id="storage-badge" class="badge badge-local">Checking storage...</span>
+        <span id="user-pill" class="user-pill">Loading user...</span>
+        <button type="button" id="logout-btn" class="btn btn-secondary">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Cards -->
+    <section class="kpi-grid" aria-label="Sales Summary Metrics">
+      <article class="kpi-card revenue">
+        <span class="kpi-label">Total Revenue</span>
+        <strong id="kpi-revenue" class="kpi-value tabular-nums">₹0.00</strong>
+        <span id="kpi-revenue-sub" class="kpi-sub">0 transactions · 0 units</span>
+      </article>
+
+      <article class="kpi-card highest">
+        <span class="kpi-label">Highest Sale</span>
+        <strong id="kpi-highest" class="kpi-value tabular-nums">₹0.00</strong>
+        <span id="kpi-highest-sub" class="kpi-sub">No records yet</span>
+      </article>
+
+      <article class="kpi-card lowest">
+        <span class="kpi-label">Lowest Sale</span>
+        <strong id="kpi-lowest" class="kpi-value tabular-nums">₹0.00</strong>
+        <span id="kpi-lowest-sub" class="kpi-sub">No records yet</span>
+      </article>
+
+      <article class="kpi-card bestseller">
+        <span class="kpi-label">Best-Selling Product</span>
+        <strong id="kpi-bestseller" class="kpi-value" style="font-size: 1.25rem;">—</strong>
+        <span id="kpi-bestseller-sub" class="kpi-sub">0 units sold</span>
+      </article>
+    </section>
+
+    <!-- Add Sale + Product Breakdown -->
+    <section class="main-grid">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Add Sale Record</h2>
+            <p class="card-subtitle">Appends a new sale dictionary to the store database</p>
+          </div>
+        </div>
+
+        <div id="sale-alert" class="alert" role="alert" style="margin-bottom: 0.9rem;"></div>
+
+        <form id="sale-form" class="form-grid">
+          <div class="field">
+            <label for="product-name">Product Name</label>
+            <input id="product-name" type="text" required placeholder="e.g. Wireless Barcode Scanner" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="category">Category</label>
+              <select id="category">
+                <option value="Electronics">Electronics</option>
+                <option value="Hardware">Hardware</option>
+                <option value="Stationery">Stationery</option>
+                <option value="Accessories">Accessories</option>
+                <option value="Groceries">Groceries</option>
+                <option value="General">General</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sale-date">Sale Date</label>
+              <input id="sale-date" type="date" required />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="quantity">Quantity</label>
+              <input id="quantity" type="number" min="1" step="1" value="1" required />
+            </div>
+            <div class="field">
+              <label for="unit-price">Unit Price (₹)</label>
+              <input id="unit-price" type="number" min="0" step="0.01" placeholder="0.00" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="customer-name">Customer Name</label>
+            <input id="customer-name" type="text" placeholder="Walk-in Customer" />
+          </div>
+
+          <div class="total-preview">
+            <span>Calculated Total</span>
+            <span id="total-preview-value" class="tabular-nums">₹0.00</span>
+          </div>
+
+          <button type="submit" id="sale-submit" class="btn btn-primary">
+            Save Sale Record
+          </button>
+        </form>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Product Performance Breakdown</h2>
+            <p class="card-subtitle">Aggregated using Python dictionaries (units sold &amp; revenue)</p>
+          </div>
+          <span id="avg-order-badge" class="badge badge-local" style="background: var(--primary-soft); color: var(--primary);">
+            Avg Sale: ₹0.00
+          </span>
+        </div>
+
+        <div id="breakdown-list" class="breakdown-list">
+          <p class="card-subtitle">Loading product analytics...</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- Sales Table -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Sales Records Ledger</h2>
+          <p class="card-subtitle">Stored list of transaction dictionaries</p>
+        </div>
+        <div class="toolbar">
+          <input id="search-input" type="search" placeholder="Search product or customer..." />
+          <select id="filter-category">
+            <option value="all">All Categories</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Hardware">Hardware</option>
+            <option value="Stationery">Stationery</option>
+            <option value="Accessories">Accessories</option>
+            <option value="Groceries">Groceries</option>
+            <option value="General">General</option>
+          </select>
+          <button type="button" id="export-csv" class="btn btn-secondary">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>Product</th>
+              <th>Category</th>
+              <th>Customer</th>
+              <th>Qty</th>
+              <th>Unit Price</th>
+              <th>Total</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="sales-tbody">
+            <tr>
+              <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                Loading sales records...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="academic-footer">
+      <div><strong>Project:</strong> Store Management System</div>
+      <div><strong>Team Member:</strong> Sheikh Ariyen Rahaman (Roll: 27632425018)</div>
+      <div><strong>Semester:</strong> 3 · <strong>AY:</strong> 2026-27</div>
+      <div><strong>Guide:</strong> Nivedita Das · <strong>HOD:</strong> Arindam Ghosh</div>
+    </footer>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

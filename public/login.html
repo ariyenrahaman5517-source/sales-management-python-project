@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login | Store Management System</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="auth-page">
+  <main class="auth-shell">
+    <section class="auth-hero">
+      <div>
+        <div class="badge badge-supabase" style="background: rgba(255,255,255,0.14); color: #fff;">
+          Python FastAPI + Supabase + Vercel
+        </div>
+        <h1>Store Management System</h1>
+        <p>
+          Store sales records, calculate total revenue, and identify highest and lowest
+          sales and best-selling products using Python Lists and Dictionaries.
+        </p>
+      </div>
+
+      <div class="meta-box">
+        <div><span>Team Member</span><span>Sheikh Ariyen Rahaman</span></div>
+        <div><span>University Roll No.</span><span>27632425018</span></div>
+        <div><span>Semester</span><span>3 (AY 2026-27)</span></div>
+        <div><span>Guide</span><span>Nivedita Das</span></div>
+        <div><span>HOD</span><span>Arindam Ghosh</span></div>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div>
+        <h2 id="auth-heading" style="font-size: 1.4rem; font-weight: 800;">Sign in to your store</h2>
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 0.25rem;">
+          Access your sales ledger, analytics dashboard, and Supabase records.
+        </p>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" id="tab-login" class="tab-btn active" role="tab" aria-selected="true">
+          Sign In
+        </button>
+        <button type="button" id="tab-register" class="tab-btn" role="tab" aria-selected="false">
+          Create Account
+        </button>
+      </div>
+
+      <div id="auth-alert" class="alert" role="alert"></div>
+
+      <form id="auth-form" class="form-grid">
+        <div id="name-field" class="field hidden">
+          <label for="full-name">Full Name</label>
+          <input id="full-name" name="full_name" type="text" placeholder="e.g. Sheikh Ariyen Rahaman" />
+        </div>
+
+        <div class="field">
+          <label for="email">Email Address</label>
+          <input id="email" name="email" type="email" required placeholder="admin@store.com" />
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required placeholder="Enter your password" />
+        </div>
+
+        <button type="submit" id="auth-submit" class="btn btn-primary" style="width: 100%; margin-top: 0.25rem;">
+          Sign In
+        </button>
+      </form>
+
+      <div class="demo-box">
+        <div>
+          <strong>Demo Login:</strong><br />
+          <span>admin@store.com / Store@123</span>
+        </div>
+        <button type="button" id="fill-demo" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.45rem 0.75rem;">
+          Fill Demo
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/auth.js"></script>
+</body>
+</html>

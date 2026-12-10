@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Local runtime data
+data/local_store.json
+
+# Vercel
+.vercel
+
+# macOS
+.DS_Store
+
+# Test artifacts
+.pytest_cache/
