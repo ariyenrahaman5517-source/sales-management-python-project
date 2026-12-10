@@ -14,6 +14,8 @@ const authSubmit = document.getElementById("auth-submit");
 const authAlert = document.getElementById("auth-alert");
 const authForm = document.getElementById("auth-form");
 const fillDemoBtn = document.getElementById("fill-demo");
+const demoBox = document.getElementById("demo-box");
+const supabaseNote = document.getElementById("supabase-note");
 
 function showAlert(message, type = "error") {
   authAlert.textContent = message;
@@ -116,4 +118,19 @@ authForm.addEventListener("submit", async (event) => {
   }
 });
 
+async function checkStorageMode() {
+  try {
+    const res = await fetch("/api/health");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.storage_mode === "supabase_auth") {
+      demoBox?.classList.add("hidden");
+      supabaseNote?.classList.remove("hidden");
+    }
+  } catch {
+    // Ignore transient health check failures
+  }
+}
+
+checkStorageMode();
 checkExistingSession();

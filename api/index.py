@@ -219,7 +219,18 @@ def login(payload: LoginRequest, db: StoreDatabase = Depends(get_db)) -> dict[st
         try:
             res = db.supabase_auth_login(email=payload.email, password=payload.password)
         except RuntimeError as exc:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+            message = str(exc)
+            if "invalid login credentials" in message.lower():
+                message = (
+                    "Invalid email or password. If you haven't registered in Supabase yet, "
+                    "switch to Create Account first (and confirm your email if prompted)."
+                )
+            elif "email not confirmed" in message.lower():
+                message = (
+                    "Email not confirmed yet. Please click the confirmation link in your "
+                    "inbox (or disable Confirm email in Supabase Authentication settings)."
+                )
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=message) from exc
 
         return {
             "access_token": res.get("access_token"),
