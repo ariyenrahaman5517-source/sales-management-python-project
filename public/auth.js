@@ -98,6 +98,12 @@ authForm.addEventListener("submit", async (event) => {
       throw new Error(data.detail || "Authentication failed.");
     }
 
+    if (data.pending_confirmation) {
+      showAlert(data.message || "Check your email to confirm your account, then sign in.", "success");
+      setMode("login");
+      return;
+    }
+
     localStorage.setItem(TOKEN_KEY, data.access_token);
     localStorage.setItem(USER_KEY, JSON.stringify(data.user));
     showAlert("Authenticated! Redirecting to dashboard...", "success");

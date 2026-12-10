@@ -93,7 +93,7 @@ function updateTotalPreview() {
 }
 
 function updateStorageBadge(mode) {
-  if (mode === "supabase") {
+  if (String(mode || "").startsWith("supabase")) {
     storageBadge.textContent = "Supabase Connected";
     storageBadge.className = "badge badge-supabase";
   } else {

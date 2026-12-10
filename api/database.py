@@ -1,4 +1,4 @@
-"""Database abstraction supporting Supabase PostgREST and local fallback storage."""
+"""Database abstraction supporting Supabase (Service Role or Auth+RLS) and local fallback."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def _default_seed_sales() -> list[dict[str, Any]]:
 
 
 def _default_seed_users() -> list[dict[str, Any]]:
-    """Initial demo store administrator account."""
+    """Initial demo store administrator account for local fallback mode."""
     return [
         {
             "id": "00000000-0000-0000-0000-000000000001",
@@ -97,45 +97,64 @@ def _default_seed_users() -> list[dict[str, Any]]:
 
 
 class StoreDatabase:
-    """Data access layer using Supabase REST API when configured, or local JSON fallback."""
+    """Data access layer for Supabase (Service Role or Auth+RLS) and local fallback."""
 
     def __init__(self, data_file: str | Path | None = None) -> None:
         self.supabase_url = (os.environ.get("SUPABASE_URL") or "").rstrip("/")
-        self.supabase_key = (
+        self.service_role_key = (
             os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
-            or os.environ.get("SUPABASE_KEY")
-            or os.environ.get("SUPABASE_ANON_KEY")
+            or os.environ.get("SUPABASE_SECRET_KEY")
             or ""
         )
+        self.anon_key = (
+            os.environ.get("SUPABASE_ANON_KEY")
+            or os.environ.get("SUPABASE_PUBLISHABLE_KEY")
+            or os.environ.get("SUPABASE_KEY")
+            or ""
+        )
+        self.supabase_key = self.service_role_key or self.anon_key
         default_path = Path(os.environ.get("LOCAL_DATA_FILE", "/tmp/store_management_data.json"))
         self.data_file = Path(data_file) if data_file else default_path
 
     @property
     def is_supabase_configured(self) -> bool:
-        """Return True when both Supabase URL and API key are configured."""
+        """Return True when Supabase URL and an API key are configured."""
         return bool(self.supabase_url and self.supabase_key)
+
+    @property
+    def uses_supabase_auth(self) -> bool:
+        """Return True when using Supabase Auth + RLS with anon/publishable key."""
+        return bool(self.supabase_url and self.anon_key and not self.service_role_key)
 
     @property
     def mode(self) -> str:
         """Return active storage backend identifier."""
-        return "supabase" if self.is_supabase_configured else "local_fallback"
+        if not self.is_supabase_configured:
+            return "local_fallback"
+        return "supabase_auth" if self.uses_supabase_auth else "supabase_service"
 
     # ------------------------------------------------------------------
-    # Supabase PostgREST helpers
+    # Supabase HTTP helpers
     # ------------------------------------------------------------------
-    def _supabase_request(
+    def _http_json(
         self,
         method: str,
-        path: str,
+        url: str,
         payload: dict[str, Any] | None = None,
         extra_headers: dict[str, str] | None = None,
+        bearer_token: str | None = None,
     ) -> Any:
-        url = f"{self.supabase_url}/rest/v1/{path.lstrip('/')}"
         headers = {
             "apikey": self.supabase_key,
-            "Authorization": f"Bearer {self.supabase_key}",
             "Content-Type": "application/json",
         }
+        if bearer_token:
+            headers["Authorization"] = f"Bearer {bearer_token}"
+        elif self.service_role_key:
+            headers["Authorization"] = f"Bearer {self.service_role_key}"
+        elif self.anon_key and not self.anon_key.startswith("sb_publishable_"):
+            headers["Authorization"] = f"Bearer {self.anon_key}"
+
         if extra_headers:
             headers.update(extra_headers)
 
@@ -147,9 +166,71 @@ class StoreDatabase:
                 return json.loads(raw) if raw else None
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Supabase API error ({exc.code}): {detail}") from exc
+            try:
+                parsed = json.loads(detail)
+                msg = (
+                    parsed.get("msg")
+                    or parsed.get("error_description")
+                    or parsed.get("message")
+                    or detail
+                )
+            except json.JSONDecodeError:
+                msg = detail
+            raise RuntimeError(f"Supabase error ({exc.code}): {msg}") from exc
         except urllib.error.URLError as exc:
             raise RuntimeError(f"Unable to reach Supabase: {exc.reason}") from exc
+
+    def _supabase_rest(
+        self,
+        method: str,
+        path: str,
+        payload: dict[str, Any] | None = None,
+        extra_headers: dict[str, str] | None = None,
+        user_token: str | None = None,
+    ) -> Any:
+        url = f"{self.supabase_url}/rest/v1/{path.lstrip('/')}"
+        return self._http_json(
+            method,
+            url,
+            payload=payload,
+            extra_headers=extra_headers,
+            bearer_token=user_token,
+        )
+
+    # ------------------------------------------------------------------
+    # Supabase Auth helpers (when using anon/publishable key + RLS)
+    # ------------------------------------------------------------------
+    def supabase_auth_signup(
+        self, full_name: str, email: str, password: str
+    ) -> dict[str, Any]:
+        """Register a user via Supabase Auth (/auth/v1/signup)."""
+        url = f"{self.supabase_url}/auth/v1/signup"
+        return self._http_json(
+            "POST",
+            url,
+            payload={
+                "email": email.strip().lower(),
+                "password": password,
+                "data": {"full_name": full_name.strip()},
+            },
+        )
+
+    def supabase_auth_login(self, email: str, password: str) -> dict[str, Any]:
+        """Sign in a user via Supabase Auth (/auth/v1/token?grant_type=password)."""
+        url = f"{self.supabase_url}/auth/v1/token?grant_type=password"
+        return self._http_json(
+            "POST",
+            url,
+            payload={"email": email.strip().lower(), "password": password},
+        )
+
+    def supabase_auth_get_user(self, access_token: str) -> dict[str, Any] | None:
+        """Verify a Supabase Auth JWT via /auth/v1/user."""
+        url = f"{self.supabase_url}/auth/v1/user"
+        try:
+            return self._http_json("GET", url, bearer_token=access_token)
+        except RuntimeError:
+            return None
 
     # ------------------------------------------------------------------
     # Local fallback JSON store helpers
@@ -175,14 +256,14 @@ class StoreDatabase:
             json.dump(state, fh, indent=2)
 
     # ------------------------------------------------------------------
-    # User operations
+    # User operations (Service Role & Local Fallback)
     # ------------------------------------------------------------------
     def get_user_by_email(self, email: str) -> dict[str, Any] | None:
         """Look up a user record by normalized lowercase email."""
         normalized_email = email.strip().lower()
-        if self.is_supabase_configured:
+        if self.is_supabase_configured and not self.uses_supabase_auth:
             encoded = urllib.parse.quote(normalized_email, safe="")
-            rows = self._supabase_request(
+            rows = self._supabase_rest(
                 "GET", f"users?email=eq.{encoded}&select=*&limit=1"
             )
             return rows[0] if rows else None
@@ -206,8 +287,8 @@ class StoreDatabase:
             "role": role,
         }
 
-        if self.is_supabase_configured:
-            rows = self._supabase_request(
+        if self.is_supabase_configured and not self.uses_supabase_auth:
+            rows = self._supabase_rest(
                 "POST",
                 "users",
                 payload=payload,
@@ -231,12 +312,17 @@ class StoreDatabase:
     # Sales record operations
     # ------------------------------------------------------------------
     def list_sales(
-        self, search: str | None = None, category: str | None = None
+        self,
+        search: str | None = None,
+        category: str | None = None,
+        user_token: str | None = None,
     ) -> list[dict[str, Any]]:
         """Return sales records ordered newest first, optionally filtered."""
         if self.is_supabase_configured:
-            rows = self._supabase_request(
-                "GET", "sales_records?select=*&order=sale_date.desc,id.desc"
+            rows = self._supabase_rest(
+                "GET",
+                "sales_records?select=*&order=sale_date.desc,id.desc",
+                user_token=user_token if self.uses_supabase_auth else None,
             )
             records = [normalize_sale_record(row) for row in (rows or [])]
         else:
@@ -262,11 +348,13 @@ class StoreDatabase:
 
         return records
 
-    def create_sale(self, sale_data: dict[str, Any]) -> dict[str, Any]:
+    def create_sale(
+        self, sale_data: dict[str, Any], user_token: str | None = None
+    ) -> dict[str, Any]:
         """Store a new sale record and return the normalized record."""
         quantity = int(sale_data["quantity"])
         unit_price = round(float(sale_data["unit_price"]), 2)
-        payload = {
+        payload: dict[str, Any] = {
             "product_name": str(sale_data["product_name"]).strip(),
             "category": str(sale_data.get("category") or "General").strip() or "General",
             "quantity": quantity,
@@ -278,13 +366,16 @@ class StoreDatabase:
             ),
             "created_by": sale_data.get("created_by"),
         }
+        if sale_data.get("user_id"):
+            payload["user_id"] = sale_data["user_id"]
 
         if self.is_supabase_configured:
-            rows = self._supabase_request(
+            rows = self._supabase_rest(
                 "POST",
                 "sales_records",
                 payload=payload,
                 extra_headers={"Prefer": "return=representation"},
+                user_token=user_token if self.uses_supabase_auth else None,
             )
             return normalize_sale_record(rows[0])
 
@@ -303,13 +394,14 @@ class StoreDatabase:
         self._save_local_state(state)
         return new_record
 
-    def delete_sale(self, sale_id: int) -> bool:
+    def delete_sale(self, sale_id: int, user_token: str | None = None) -> bool:
         """Delete a sale record by ID; returns True if deleted."""
         if self.is_supabase_configured:
-            rows = self._supabase_request(
+            rows = self._supabase_rest(
                 "DELETE",
                 f"sales_records?id=eq.{int(sale_id)}",
                 extra_headers={"Prefer": "return=representation"},
+                user_token=user_token if self.uses_supabase_auth else None,
             )
             return bool(rows)
 

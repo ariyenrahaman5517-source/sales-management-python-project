@@ -79,21 +79,41 @@ class SaleCreateRequest(BaseModel):
 # ----------------------------------------------------------------------
 # Auth dependency
 # ----------------------------------------------------------------------
-def get_current_user(authorization: str | None = Header(default=None)) -> dict[str, Any]:
-    """Validate Bearer token from Authorization header and return token claims."""
+def get_current_user(
+    authorization: str | None = Header(default=None),
+    db: StoreDatabase = Depends(get_db),
+) -> dict[str, Any]:
+    """Validate Bearer token from Authorization header and return user claims."""
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required. Please log in.",
         )
     token = authorization.split(" ", 1)[1].strip()
+
+    if db.uses_supabase_auth:
+        sb_user = db.supabase_auth_get_user(token)
+        if not sb_user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired Supabase session. Please log in again.",
+            )
+        meta = sb_user.get("user_metadata") or {}
+        return {
+            "sub": sb_user.get("id"),
+            "email": sb_user.get("email"),
+            "full_name": meta.get("full_name") or sb_user.get("email"),
+            "role": sb_user.get("role", "authenticated"),
+            "access_token": token,
+        }
+
     claims = decode_access_token(token)
     if not claims:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired session token. Please log in again.",
         )
-    return claims
+    return {**claims, "access_token": token}
 
 
 def _sanitize_user(user: dict[str, Any]) -> dict[str, Any]:
@@ -103,6 +123,17 @@ def _sanitize_user(user: dict[str, Any]) -> dict[str, Any]:
         "email": user.get("email"),
         "role": user.get("role", "staff"),
         "created_at": user.get("created_at"),
+    }
+
+
+def _format_supabase_auth_user(sb_user: dict[str, Any]) -> dict[str, Any]:
+    meta = sb_user.get("user_metadata") or {}
+    return {
+        "id": sb_user.get("id"),
+        "full_name": meta.get("full_name") or sb_user.get("email"),
+        "email": sb_user.get("email"),
+        "role": sb_user.get("role", "authenticated"),
+        "created_at": sb_user.get("created_at"),
     }
 
 
@@ -131,9 +162,35 @@ def project_info() -> dict[str, Any]:
 # ----------------------------------------------------------------------
 @app.post("/api/auth/register", status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: StoreDatabase = Depends(get_db)) -> dict[str, Any]:
-    """Create a new store user account and issue a signed access token."""
+    """Create a new store user account and issue an access token."""
     if "@" not in payload.email:
         raise HTTPException(status_code=400, detail="Please provide a valid email address.")
+
+    if db.uses_supabase_auth:
+        try:
+            res = db.supabase_auth_signup(
+                full_name=payload.full_name,
+                email=payload.email,
+                password=payload.password,
+            )
+        except RuntimeError as exc:
+            message = str(exc)
+            code = 409 if "already registered" in message.lower() else 400
+            raise HTTPException(status_code=code, detail=message) from exc
+
+        access_token = res.get("access_token")
+        user_obj = res.get("user") or res
+        if not access_token:
+            return {
+                "pending_confirmation": True,
+                "message": "Account created! Please check your email inbox to confirm your email, then sign in.",
+                "user": _format_supabase_auth_user(user_obj),
+            }
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "user": _format_supabase_auth_user(user_obj),
+        }
 
     existing = db.get_user_by_email(payload.email)
     if existing:
@@ -157,7 +214,19 @@ def register(payload: RegisterRequest, db: StoreDatabase = Depends(get_db)) -> d
 
 @app.post("/api/auth/login")
 def login(payload: LoginRequest, db: StoreDatabase = Depends(get_db)) -> dict[str, Any]:
-    """Authenticate an existing user and return a signed access token."""
+    """Authenticate an existing user and return an access token."""
+    if db.uses_supabase_auth:
+        try:
+            res = db.supabase_auth_login(email=payload.email, password=payload.password)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+
+        return {
+            "access_token": res.get("access_token"),
+            "token_type": "bearer",
+            "user": _format_supabase_auth_user(res.get("user") or {}),
+        }
+
     try:
         user = db.get_user_by_email(payload.email)
     except RuntimeError as exc:
@@ -176,7 +245,8 @@ def login(payload: LoginRequest, db: StoreDatabase = Depends(get_db)) -> dict[st
 @app.get("/api/auth/me")
 def me(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     """Return the authenticated user's profile from the verified session token."""
-    return {"user": current_user}
+    safe_user = {k: v for k, v in current_user.items() if k != "access_token"}
+    return {"user": safe_user}
 
 
 # ----------------------------------------------------------------------
@@ -190,9 +260,12 @@ def list_sales(
     db: StoreDatabase = Depends(get_db),
 ) -> dict[str, Any]:
     """Return all stored sales records plus computed analytics."""
-    _ = current_user
     try:
-        records = db.list_sales(search=search, category=category)
+        records = db.list_sales(
+            search=search,
+            category=category,
+            user_token=current_user.get("access_token"),
+        )
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {"sales": records, "count": len(records), "storage_mode": db.mode}
@@ -205,12 +278,17 @@ def add_sale(
     db: StoreDatabase = Depends(get_db),
 ) -> dict[str, Any]:
     """Create a new sale record in Supabase or local fallback store."""
+    sale_payload = {
+        **payload.model_dump(),
+        "created_by": current_user.get("email"),
+    }
+    if db.uses_supabase_auth and current_user.get("sub"):
+        sale_payload["user_id"] = current_user["sub"]
+
     try:
         record = db.create_sale(
-            {
-                **payload.model_dump(),
-                "created_by": current_user.get("email"),
-            }
+            sale_payload,
+            user_token=current_user.get("access_token"),
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -224,9 +302,11 @@ def remove_sale(
     db: StoreDatabase = Depends(get_db),
 ) -> dict[str, Any]:
     """Delete a sale record by its numeric ID."""
-    _ = current_user
     try:
-        deleted = db.delete_sale(sale_id)
+        deleted = db.delete_sale(
+            sale_id,
+            user_token=current_user.get("access_token"),
+        )
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     if not deleted:
@@ -240,9 +320,8 @@ def sales_analytics(
     db: StoreDatabase = Depends(get_db),
 ) -> dict[str, Any]:
     """Compute total revenue, highest/lowest sales, and best-selling product."""
-    _ = current_user
     try:
-        records = db.list_sales()
+        records = db.list_sales(user_token=current_user.get("access_token"))
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {
