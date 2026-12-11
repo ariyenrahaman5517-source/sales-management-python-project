@@ -15,6 +15,18 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/login",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/login.html",
+      "destination": "/",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
@@ -23,10 +35,6 @@
     {
       "source": "/docs/(.*)",
       "destination": "/api/index.py"
-    },
-    {
-      "source": "/login",
-      "destination": "/login.html"
     }
   ]
 }

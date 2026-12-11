@@ -20,42 +20,17 @@
 
       <div class="nav-actions">
         <span id="storage-badge" class="badge badge-local">Checking storage...</span>
-        <span id="user-pill" class="user-pill">Guest View</span>
-        <a id="login-link" href="/login" class="btn btn-primary hidden" style="text-decoration: none;">Sign In</a>
-        <button type="button" id="logout-btn" class="btn btn-secondary hidden">Logout</button>
+        <a href="/docs/Store_Management_System_Mini_Project_Report.pdf" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration: none;">
+          Project Report PDF
+        </a>
+        <a href="/docs/Store_Management_System_Backend_Code.pdf" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration: none;">
+          Backend Code PDF
+        </a>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Public Overview Banner for Unauthenticated Visitors -->
-    <section id="guest-overview" class="card hidden" aria-label="Project Overview">
-      <div class="card-header" style="margin-bottom: 0.75rem;">
-        <div>
-          <h2 class="card-title">Welcome to Store Management System</h2>
-          <p class="card-subtitle">
-            Academic Mini Project (Semester 3, AY 2026-27) · Python FastAPI, Supabase &amp; Vercel
-          </p>
-        </div>
-        <div class="nav-actions">
-          <a href="/docs/Store_Management_System_Mini_Project_Report.pdf" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration: none;">
-            Project Report PDF
-          </a>
-          <a href="/docs/Store_Management_System_Backend_Code.pdf" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration: none;">
-            Backend Code PDF
-          </a>
-          <a href="/login" class="btn btn-primary" style="text-decoration: none;">
-            Sign In / Create Account
-          </a>
-        </div>
-      </div>
-      <p style="font-size: 0.92rem; color: var(--text-muted);">
-        Store sales records, calculate total revenue, and identify highest/lowest sales and best-selling products
-        using Python Lists and Dictionaries. Sign in or create an account to access the live sales dashboard.
-      </p>
-    </section>
-
-    <div id="dashboard-content" class="hidden" style="display: flex; flex-direction: column; gap: 1.5rem;">
     <!-- KPI Cards -->
     <section class="kpi-grid" aria-label="Sales Summary Metrics">
       <article class="kpi-card revenue">
@@ -210,7 +185,6 @@
         </table>
       </div>
     </section>
-    </div>
 
     <footer class="academic-footer">
       <div><strong>Project:</strong> Store Management System</div>

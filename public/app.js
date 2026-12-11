@@ -1,14 +1,6 @@
-const TOKEN_KEY = "sms_auth_token";
-const USER_KEY = "sms_auth_user";
-
 let currentSales = [];
 
 const storageBadge = document.getElementById("storage-badge");
-const userPill = document.getElementById("user-pill");
-const loginLink = document.getElementById("login-link");
-const logoutBtn = document.getElementById("logout-btn");
-const guestOverview = document.getElementById("guest-overview");
-const dashboardContent = document.getElementById("dashboard-content");
 
 const kpiRevenue = document.getElementById("kpi-revenue");
 const kpiRevenueSub = document.getElementById("kpi-revenue-sub");
@@ -41,37 +33,13 @@ function formatCurrency(value) {
   return `₹${num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-function redirectToLogin() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-  window.location.href = "/login.html";
-}
-
 async function apiFetch(url, options = {}) {
-  const token = getToken();
-  if (!token) {
-    redirectToLogin();
-    throw new Error("No session token.");
-  }
-
-  const headers = {
-    ...(options.headers || {}),
-    Authorization: `Bearer ${token}`,
-  };
+  const headers = { ...(options.headers || {}) };
   if (options.body && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
 
   const res = await fetch(url, { ...options, headers });
-  if (res.status === 401) {
-    redirectToLogin();
-    throw new Error("Session expired.");
-  }
-
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.detail || "Request failed.");
@@ -303,50 +271,15 @@ quantityInput.addEventListener("input", updateTotalPreview);
 unitPriceInput.addEventListener("input", updateTotalPreview);
 searchInput.addEventListener("input", () => loadSales().catch(console.error));
 filterCategory.addEventListener("change", () => loadSales().catch(console.error));
-logoutBtn.addEventListener("click", redirectToLogin);
-
-async function showGuestView() {
-  guestOverview?.classList.remove("hidden");
-  dashboardContent?.classList.add("hidden");
-  loginLink?.classList.remove("hidden");
-  logoutBtn?.classList.add("hidden");
-  userPill.textContent = "Guest View";
-  try {
-    const res = await fetch("/api/health");
-    if (res.ok) {
-      const data = await res.json();
-      updateStorageBadge(data.storage_mode);
-    }
-  } catch {
-    // Ignore transient health check errors
-  }
-}
-
-function showAuthenticatedView(user) {
-  guestOverview?.classList.add("hidden");
-  dashboardContent?.classList.remove("hidden");
-  loginLink?.classList.add("hidden");
-  logoutBtn?.classList.remove("hidden");
-  userPill.textContent = user.full_name || user.email || "Authenticated User";
-}
 
 async function init() {
-  if (!getToken()) {
-    await showGuestView();
-    return;
-  }
   saleDateInput.value = new Date().toISOString().slice(0, 10);
   updateTotalPreview();
 
   try {
-    const meData = await apiFetch("/api/auth/me");
-    const user = meData.user || {};
-    showAuthenticatedView(user);
     await refreshDashboard();
-  } catch {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    await showGuestView();
+  } catch (err) {
+    showSaleAlert(err.message || "Unable to load store sales records.");
   }
 }
 

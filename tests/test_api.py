@@ -27,7 +27,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.delenv("SUPABASE_SECRET_KEY", raising=False)
     monkeypatch.delenv("SUPABASE_ANON_KEY", raising=False)
     monkeypatch.delenv("SUPABASE_PUBLISHABLE_KEY", raising=False)
-    monkeypatch.setenv("AUTH_SECRET", "test-secret-key")
     return TestClient(app)
 
 
@@ -62,7 +61,7 @@ def test_analytics_empty_list() -> None:
     assert summary["best_selling_product"] is None
 
 
-def test_auth_and_sales_crud_flow(client: TestClient) -> None:
+def test_sales_crud_and_analytics_without_login(client: TestClient) -> None:
     health = client.get("/api/health")
     assert health.status_code == 200
     assert health.json()["storage_mode"] == "local_fallback"
@@ -71,55 +70,14 @@ def test_auth_and_sales_crud_flow(client: TestClient) -> None:
     assert info.status_code == 200
     assert info.json()["university_roll_number"] == "27632425018"
 
-    # Unauthenticated requests should be rejected
-    assert client.get("/api/sales").status_code == 401
-
-    # Register a new user
-    reg = client.post(
-        "/api/auth/register",
-        json={
-            "full_name": "Test User",
-            "email": "tester@store.com",
-            "password": "Password123!",
-        },
-    )
-    assert reg.status_code == 201
-    token = reg.json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
-
-    # Duplicate email returns 409
-    dup = client.post(
-        "/api/auth/register",
-        json={
-            "full_name": "Test User",
-            "email": "tester@store.com",
-            "password": "Password123!",
-        },
-    )
-    assert dup.status_code == 409
-
-    # Verify /api/auth/me
-    me = client.get("/api/auth/me", headers=headers)
-    assert me.status_code == 200
-    assert me.json()["user"]["email"] == "tester@store.com"
-
-    # Login with seeded demo user and check bad password
-    demo_login = client.post(
-        "/api/auth/login",
-        json={"email": "admin@store.com", "password": "Store@123"},
-    )
-    assert demo_login.status_code == 200
-
-    bad_login = client.post(
-        "/api/auth/login",
-        json={"email": "admin@store.com", "password": "wrong"},
-    )
-    assert bad_login.status_code == 401
+    # Initial sales records are directly accessible without login
+    initial_sales = client.get("/api/sales")
+    assert initial_sales.status_code == 200
+    assert initial_sales.json()["count"] == 5
 
     # Create a new sale record
     created = client.post(
         "/api/sales",
-        headers=headers,
         json={
             "product_name": "Smart Receipt Printer",
             "category": "Hardware",
@@ -134,29 +92,31 @@ def test_auth_and_sales_crud_flow(client: TestClient) -> None:
     assert sale["total_amount"] == 9000.0
 
     # Filter sales by search & category
-    filtered = client.get("/api/sales?search=Sunrise&category=Hardware", headers=headers)
+    filtered = client.get("/api/sales?search=Sunrise&category=Hardware")
     assert filtered.status_code == 200
     assert filtered.json()["count"] == 1
 
     # Check analytics
-    analytics_res = client.get("/api/analytics", headers=headers)
+    analytics_res = client.get("/api/analytics")
     assert analytics_res.status_code == 200
     analytics = analytics_res.json()["analytics"]
     assert analytics["total_transactions"] == 6
     assert analytics["total_revenue"] > 0
 
     # Delete created sale
-    deleted = client.delete(f"/api/sales/{sale['id']}", headers=headers)
+    deleted = client.delete(f"/api/sales/{sale['id']}")
     assert deleted.status_code == 200
     assert deleted.json()["deleted"] is True
 
 
-def test_frontend_static_pages_served(client: TestClient) -> None:
+def test_frontend_static_pages_and_legacy_login_redirect(client: TestClient) -> None:
     assert client.get("/").status_code == 200
-    assert client.get("/login.html").status_code == 200
     assert client.get("/styles.css").status_code == 200
     assert client.get("/app.js").status_code == 200
-    assert client.get("/auth.js").status_code == 200
+
+    login_redirect = client.get("/login", follow_redirects=False)
+    assert login_redirect.status_code in (302, 307)
+    assert login_redirect.headers["location"] == "/"
 
 
 def test_docs_pdfs_served(client: TestClient) -> None:
@@ -169,59 +129,3 @@ def test_docs_pdfs_served(client: TestClient) -> None:
     assert backend_pdf.headers["content-type"].startswith("application/pdf")
 
     assert client.get("/docs/unknown.pdf").status_code == 404
-
-
-def test_supabase_auth_repeated_signup_and_password_reset(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from api.database import StoreDatabase
-
-    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
-    monkeypatch.setenv("SUPABASE_ANON_KEY", "sb_publishable_test")
-    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
-    monkeypatch.delenv("SUPABASE_SECRET_KEY", raising=False)
-
-    monkeypatch.setattr(
-        StoreDatabase,
-        "supabase_auth_signup",
-        lambda self, full_name, email, password: {
-            "id": "user-1",
-            "email": email,
-            "identities": [],
-        },
-    )
-    monkeypatch.setattr(
-        StoreDatabase,
-        "supabase_auth_recover",
-        lambda self, email, redirect_to=None: {},
-    )
-    monkeypatch.setattr(
-        StoreDatabase,
-        "supabase_auth_update_password",
-        lambda self, access_token, new_password: {"id": "user-1"},
-    )
-
-    supa_client = TestClient(app)
-
-    dup = supa_client.post(
-        "/api/auth/register",
-        json={
-            "full_name": "Ariyen",
-            "email": "ariyenrahaman5517@gmail.com",
-            "password": "Password123!",
-        },
-    )
-    assert dup.status_code == 409
-    assert "already exists" in dup.json()["detail"].lower()
-
-    forgot = supa_client.post(
-        "/api/auth/forgot-password",
-        json={"email": "ariyenrahaman5517@gmail.com"},
-    )
-    assert forgot.status_code == 200
-
-    reset = supa_client.post(
-        "/api/auth/reset-password",
-        json={"access_token": "valid-recovery-token-1234", "new_password": "NewPassword123!"},
-    )
-    assert reset.status_code == 200

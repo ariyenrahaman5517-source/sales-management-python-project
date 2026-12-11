@@ -41,35 +41,32 @@ create index if not exists idx_sales_records_product_name
 create index if not exists idx_sales_records_user_id
     on public.sales_records (user_id);
 
--- Row Level Security policies for authenticated Supabase Auth users
+-- Row Level Security policies for direct Store Management Dashboard access
 drop policy if exists "sales_records_select_own" on public.sales_records;
-create policy "sales_records_select_own"
+drop policy if exists "sales_records_insert_own" on public.sales_records;
+drop policy if exists "sales_records_update_own" on public.sales_records;
+drop policy if exists "sales_records_delete_own" on public.sales_records;
+drop policy if exists "sales_records_public_select" on public.sales_records;
+drop policy if exists "sales_records_public_insert" on public.sales_records;
+drop policy if exists "sales_records_public_delete" on public.sales_records;
+
+create policy "sales_records_public_select"
     on public.sales_records
     for select
-    to authenticated
-    using ((select auth.uid()) = user_id or user_id is null);
+    to anon, authenticated
+    using (true);
 
-drop policy if exists "sales_records_insert_own" on public.sales_records;
-create policy "sales_records_insert_own"
+create policy "sales_records_public_insert"
     on public.sales_records
     for insert
-    to authenticated
-    with check ((select auth.uid()) = user_id);
+    to anon, authenticated
+    with check (user_id is null);
 
-drop policy if exists "sales_records_update_own" on public.sales_records;
-create policy "sales_records_update_own"
-    on public.sales_records
-    for update
-    to authenticated
-    using ((select auth.uid()) = user_id)
-    with check ((select auth.uid()) = user_id);
-
-drop policy if exists "sales_records_delete_own" on public.sales_records;
-create policy "sales_records_delete_own"
+create policy "sales_records_public_delete"
     on public.sales_records
     for delete
-    to authenticated
-    using ((select auth.uid()) = user_id);
+    to anon, authenticated
+    using (user_id is null);
 
 -- 3. Initial sample sales records (shared starter catalog rows with user_id IS NULL)
 insert into public.sales_records (user_id, product_name, category, quantity, unit_price, customer_name, sale_date, created_by)
