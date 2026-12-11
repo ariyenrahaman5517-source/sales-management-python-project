@@ -341,6 +341,11 @@ def sales_analytics(
     }
 
 
+# Serve documentation PDFs at /docs (both on Vercel and locally)
+DOCS_DIR = Path(__file__).resolve().parent.parent / "docs"
+if DOCS_DIR.exists():
+    app.mount("/docs", StaticFiles(directory=str(DOCS_DIR)), name="docs")
+
 # Serve static frontend locally when running `uvicorn api.index:app`
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
 if PUBLIC_DIR.exists():

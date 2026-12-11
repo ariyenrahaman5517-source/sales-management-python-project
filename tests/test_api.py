@@ -157,3 +157,13 @@ def test_frontend_static_pages_served(client: TestClient) -> None:
     assert client.get("/styles.css").status_code == 200
     assert client.get("/app.js").status_code == 200
     assert client.get("/auth.js").status_code == 200
+
+
+def test_docs_pdfs_served(client: TestClient) -> None:
+    report = client.get("/docs/Store_Management_System_Mini_Project_Report.pdf")
+    assert report.status_code == 200
+    assert report.headers["content-type"].startswith("application/pdf")
+
+    backend_pdf = client.get("/docs/Store_Management_System_Backend_Code.pdf")
+    assert backend_pdf.status_code == 200
+    assert backend_pdf.headers["content-type"].startswith("application/pdf")
