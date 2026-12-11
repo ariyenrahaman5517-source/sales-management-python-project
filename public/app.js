@@ -5,7 +5,10 @@ let currentSales = [];
 
 const storageBadge = document.getElementById("storage-badge");
 const userPill = document.getElementById("user-pill");
+const loginLink = document.getElementById("login-link");
 const logoutBtn = document.getElementById("logout-btn");
+const guestOverview = document.getElementById("guest-overview");
+const dashboardContent = document.getElementById("dashboard-content");
 
 const kpiRevenue = document.getElementById("kpi-revenue");
 const kpiRevenueSub = document.getElementById("kpi-revenue-sub");
@@ -302,9 +305,34 @@ searchInput.addEventListener("input", () => loadSales().catch(console.error));
 filterCategory.addEventListener("change", () => loadSales().catch(console.error));
 logoutBtn.addEventListener("click", redirectToLogin);
 
+async function showGuestView() {
+  guestOverview?.classList.remove("hidden");
+  dashboardContent?.classList.add("hidden");
+  loginLink?.classList.remove("hidden");
+  logoutBtn?.classList.add("hidden");
+  userPill.textContent = "Guest View";
+  try {
+    const res = await fetch("/api/health");
+    if (res.ok) {
+      const data = await res.json();
+      updateStorageBadge(data.storage_mode);
+    }
+  } catch {
+    // Ignore transient health check errors
+  }
+}
+
+function showAuthenticatedView(user) {
+  guestOverview?.classList.add("hidden");
+  dashboardContent?.classList.remove("hidden");
+  loginLink?.classList.add("hidden");
+  logoutBtn?.classList.remove("hidden");
+  userPill.textContent = user.full_name || user.email || "Authenticated User";
+}
+
 async function init() {
   if (!getToken()) {
-    redirectToLogin();
+    await showGuestView();
     return;
   }
   saleDateInput.value = new Date().toISOString().slice(0, 10);
@@ -313,10 +341,12 @@ async function init() {
   try {
     const meData = await apiFetch("/api/auth/me");
     const user = meData.user || {};
-    userPill.textContent = user.full_name || user.email || "Authenticated User";
+    showAuthenticatedView(user);
     await refreshDashboard();
   } catch {
-    redirectToLogin();
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    await showGuestView();
   }
 }
 
