@@ -167,3 +167,5 @@ def test_docs_pdfs_served(client: TestClient) -> None:
     backend_pdf = client.get("/docs/Store_Management_System_Backend_Code.pdf")
     assert backend_pdf.status_code == 200
     assert backend_pdf.headers["content-type"].startswith("application/pdf")
+
+    assert client.get("/docs/unknown.pdf").status_code == 404

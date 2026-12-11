@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -341,10 +344,44 @@ def sales_analytics(
     }
 
 
-# Serve documentation PDFs at /docs (both on Vercel and locally)
+# Serve documentation PDFs at /docs (local disk first, GitHub raw fallback on serverless)
 DOCS_DIR = Path(__file__).resolve().parent.parent / "docs"
-if DOCS_DIR.exists():
-    app.mount("/docs", StaticFiles(directory=str(DOCS_DIR)), name="docs")
+GITHUB_DOCS_BASE = (
+    "https://raw.githubusercontent.com/"
+    "ariyenrahaman5517-source/sales-management-python-project/main/docs"
+)
+ALLOWED_DOC_PDFS = {
+    "Store_Management_System_Mini_Project_Report.pdf",
+    "Store_Management_System_Backend_Code.pdf",
+}
+
+
+@app.get("/docs/{filename}")
+def get_doc_pdf(filename: str) -> Response:
+    """Serve documentation PDFs inline from docs/ or GitHub raw fallback."""
+    if filename not in ALLOWED_DOC_PDFS:
+        raise HTTPException(status_code=404, detail="Document not found.")
+
+    local_path = DOCS_DIR / filename
+    headers = {"Content-Disposition": f'inline; filename="{filename}"'}
+    if local_path.is_file():
+        return FileResponse(path=local_path, media_type="application/pdf", headers=headers)
+
+    req = urllib.request.Request(f"{GITHUB_DOCS_BASE}/{filename}", method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            content = resp.read()
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(status_code=404, detail="Document not found.") from exc
+    except urllib.error.URLError as exc:
+        raise HTTPException(status_code=502, detail="Unable to fetch document.") from exc
+
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={**headers, "Cache-Control": "public, max-age=3600"},
+    )
+
 
 # Serve static frontend locally when running `uvicorn api.index:app`
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
