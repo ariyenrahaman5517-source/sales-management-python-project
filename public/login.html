@@ -55,13 +55,18 @@
           <input id="full-name" name="full_name" type="text" placeholder="e.g. Sheikh Ariyen Rahaman" />
         </div>
 
-        <div class="field">
+        <div id="email-field" class="field">
           <label for="email">Email Address</label>
           <input id="email" name="email" type="email" required placeholder="admin@store.com" />
         </div>
 
-        <div class="field">
-          <label for="password">Password</label>
+        <div id="password-field" class="field">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label for="password" id="password-label">Password</label>
+            <button type="button" id="forgot-btn" class="hidden" style="background: none; border: none; color: var(--primary); font-size: 0.8rem; font-weight: 600; cursor: pointer; padding: 0;">
+              Forgot password?
+            </button>
+          </div>
           <input id="password" name="password" type="password" required placeholder="Enter your password" />
         </div>
 

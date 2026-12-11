@@ -232,6 +232,32 @@ class StoreDatabase:
         except RuntimeError:
             return None
 
+    def supabase_auth_recover(
+        self, email: str, redirect_to: str | None = None
+    ) -> dict[str, Any] | None:
+        """Send a Supabase Auth password recovery email (/auth/v1/recover)."""
+        url = f"{self.supabase_url}/auth/v1/recover"
+        if redirect_to:
+            encoded = urllib.parse.quote(redirect_to, safe="")
+            url = f"{url}?redirect_to={encoded}"
+        return self._http_json(
+            "POST",
+            url,
+            payload={"email": email.strip().lower()},
+        )
+
+    def supabase_auth_update_password(
+        self, access_token: str, new_password: str
+    ) -> dict[str, Any]:
+        """Update authenticated user's password via Supabase Auth (PUT /auth/v1/user)."""
+        url = f"{self.supabase_url}/auth/v1/user"
+        return self._http_json(
+            "PUT",
+            url,
+            payload={"password": new_password},
+            bearer_token=access_token,
+        )
+
     # ------------------------------------------------------------------
     # Local fallback JSON store helpers
     # ------------------------------------------------------------------

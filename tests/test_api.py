@@ -169,3 +169,59 @@ def test_docs_pdfs_served(client: TestClient) -> None:
     assert backend_pdf.headers["content-type"].startswith("application/pdf")
 
     assert client.get("/docs/unknown.pdf").status_code == 404
+
+
+def test_supabase_auth_repeated_signup_and_password_reset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from api.database import StoreDatabase
+
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "sb_publishable_test")
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    monkeypatch.delenv("SUPABASE_SECRET_KEY", raising=False)
+
+    monkeypatch.setattr(
+        StoreDatabase,
+        "supabase_auth_signup",
+        lambda self, full_name, email, password: {
+            "id": "user-1",
+            "email": email,
+            "identities": [],
+        },
+    )
+    monkeypatch.setattr(
+        StoreDatabase,
+        "supabase_auth_recover",
+        lambda self, email, redirect_to=None: {},
+    )
+    monkeypatch.setattr(
+        StoreDatabase,
+        "supabase_auth_update_password",
+        lambda self, access_token, new_password: {"id": "user-1"},
+    )
+
+    supa_client = TestClient(app)
+
+    dup = supa_client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Ariyen",
+            "email": "ariyenrahaman5517@gmail.com",
+            "password": "Password123!",
+        },
+    )
+    assert dup.status_code == 409
+    assert "already exists" in dup.json()["detail"].lower()
+
+    forgot = supa_client.post(
+        "/api/auth/forgot-password",
+        json={"email": "ariyenrahaman5517@gmail.com"},
+    )
+    assert forgot.status_code == 200
+
+    reset = supa_client.post(
+        "/api/auth/reset-password",
+        json={"access_token": "valid-recovery-token-1234", "new_password": "NewPassword123!"},
+    )
+    assert reset.status_code == 200

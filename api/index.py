@@ -70,6 +70,16 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., min_length=4, max_length=160)
+    redirect_to: str | None = Field(default=None, max_length=300)
+
+
+class ResetPasswordRequest(BaseModel):
+    access_token: str = Field(..., min_length=10, max_length=4096)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
+
 class SaleCreateRequest(BaseModel):
     product_name: str = Field(..., min_length=1, max_length=160)
     category: str = Field(default="General", max_length=80)
@@ -183,7 +193,13 @@ def register(payload: RegisterRequest, db: StoreDatabase = Depends(get_db)) -> d
 
         access_token = res.get("access_token")
         user_obj = res.get("user") or res
+        identities = user_obj.get("identities") if isinstance(user_obj, dict) else None
         if not access_token:
+            if isinstance(identities, list) and len(identities) == 0:
+                raise HTTPException(
+                    status_code=409,
+                    detail="An account with this email already exists. Please sign in or click Forgot password to reset it.",
+                )
             return {
                 "pending_confirmation": True,
                 "message": "Account created! Please check your email inbox to confirm your email, then sign in.",
@@ -254,6 +270,44 @@ def login(payload: LoginRequest, db: StoreDatabase = Depends(get_db)) -> dict[st
 
     token = create_access_token(user)
     return {"access_token": token, "token_type": "bearer", "user": _sanitize_user(user)}
+
+
+@app.post("/api/auth/forgot-password")
+def forgot_password(
+    payload: ForgotPasswordRequest, db: StoreDatabase = Depends(get_db)
+) -> dict[str, Any]:
+    """Request a password reset email when Supabase Auth is active."""
+    if "@" not in payload.email:
+        raise HTTPException(status_code=400, detail="Please provide a valid email address.")
+    if not db.uses_supabase_auth:
+        raise HTTPException(
+            status_code=400,
+            detail="Password reset email is only available when Supabase Auth is active.",
+        )
+    try:
+        db.supabase_auth_recover(payload.email, redirect_to=payload.redirect_to)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "message": "Password reset email sent! Check your inbox (and spam folder) for the recovery link."
+    }
+
+
+@app.post("/api/auth/reset-password")
+def reset_password(
+    payload: ResetPasswordRequest, db: StoreDatabase = Depends(get_db)
+) -> dict[str, Any]:
+    """Complete a Supabase Auth password reset using the recovery access token."""
+    if not db.uses_supabase_auth:
+        raise HTTPException(
+            status_code=400,
+            detail="Password reset is only available when Supabase Auth is active.",
+        )
+    try:
+        db.supabase_auth_update_password(payload.access_token, payload.new_password)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"message": "Password updated successfully! You can now sign in with your new password."}
 
 
 @app.get("/api/auth/me")
