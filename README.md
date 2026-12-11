@@ -6,10 +6,10 @@ A full-stack **Store Management System** built with a **Python (FastAPI)** backe
 
 | Resource | Link |
 | --- | --- |
-| **Live App (Vercel)** | [https://store-management-system-two-xi.vercel.app](https://store-management-system-two-xi.vercel.app) |
-| **Login Page (Vercel)** | [https://store-management-system-two-xi.vercel.app/login](https://store-management-system-two-xi.vercel.app/login) |
-| **Mini Project Report PDF (Vercel)** | [Store_Management_System_Mini_Project_Report.pdf](https://store-management-system-two-xi.vercel.app/docs/Store_Management_System_Mini_Project_Report.pdf) ([repo copy](docs/Store_Management_System_Mini_Project_Report.pdf)) |
-| **Backend Source Code PDF (Vercel)** | [Store_Management_System_Backend_Code.pdf](https://store-management-system-two-xi.vercel.app/docs/Store_Management_System_Backend_Code.pdf) ([repo copy](docs/Store_Management_System_Backend_Code.pdf)) |
+| **Live App (Vercel)** | [https://sales-management-portal-six.vercel.app](https://sales-management-portal-six.vercel.app) |
+| **Login Page (Vercel)** | [https://sales-management-portal-six.vercel.app/login](https://sales-management-portal-six.vercel.app/login) |
+| **Mini Project Report PDF (Vercel)** | [Store_Management_System_Mini_Project_Report.pdf](https://sales-management-portal-six.vercel.app/docs/Store_Management_System_Mini_Project_Report.pdf) ([repo copy](docs/Store_Management_System_Mini_Project_Report.pdf)) |
+| **Backend Source Code PDF (Vercel)** | [Store_Management_System_Backend_Code.pdf](https://sales-management-portal-six.vercel.app/docs/Store_Management_System_Backend_Code.pdf) ([repo copy](docs/Store_Management_System_Backend_Code.pdf)) |
 
 ## Academic Project Details
 
