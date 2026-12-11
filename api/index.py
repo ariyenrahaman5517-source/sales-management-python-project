@@ -26,8 +26,8 @@ PROJECT_METADATA: dict[str, Any] = {
     "university_roll_number": "27632425018",
     "semester": "3",
     "academic_year": "2026-27",
-    "guide": "Nivedita Das",
-    "hod": "Arindam Ghosh",
+    "guide": "Professor Nivedita Das",
+    "hod": "Professor Arindam Ghosh",
 }
 
 app = FastAPI(

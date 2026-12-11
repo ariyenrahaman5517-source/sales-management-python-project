@@ -69,6 +69,8 @@ def test_sales_crud_and_analytics_without_login(client: TestClient) -> None:
     info = client.get("/api/project-info")
     assert info.status_code == 200
     assert info.json()["university_roll_number"] == "27632425018"
+    assert info.json()["guide"] == "Professor Nivedita Das"
+    assert info.json()["hod"] == "Professor Arindam Ghosh"
 
     # Initial sales records are directly accessible without login
     initial_sales = client.get("/api/sales")
@@ -110,7 +112,10 @@ def test_sales_crud_and_analytics_without_login(client: TestClient) -> None:
 
 
 def test_frontend_static_pages_and_legacy_login_redirect(client: TestClient) -> None:
-    assert client.get("/").status_code == 200
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "Professor Nivedita Das" in home.text
+    assert "Professor Arindam Ghosh" in home.text
     assert client.get("/styles.css").status_code == 200
     assert client.get("/app.js").status_code == 200
 

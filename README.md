@@ -18,8 +18,8 @@ A full-stack **Store Management System** built with a **Python (FastAPI)** backe
 - **University Roll Number:** 27632425018
 - **Semester:** 3
 - **Academic Year:** 2026-27
-- **Guide:** Nivedita Das
-- **HOD:** Arindam Ghosh
+- **Guide:** Professor Nivedita Das
+- **HOD:** Professor Arindam Ghosh
 
 ## Features
 
